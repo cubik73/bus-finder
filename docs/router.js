@@ -1,8 +1,9 @@
 // Journey planner over the compact timetable. Runs in the page and in Node (tests).
 (function (g) {
-const WALK = 75, WIGGLE = 1.3, CHANGE = 2, INF = 1e9; // metres/min, straight line to street, spare minutes per change
+const PACE = { slow: 55, average: 75, fast: 95 }; // metres/min: about 2, 2.8 and 3.5 mph
+const WIGGLE = 1.3, CHANGE = 2, INF = 1e9; // straight line to street, spare minutes per change
 const metres = (a, b, c, d) => Math.hypot((a - c) * 111320, (b - d) * 111320 * Math.cos(a * Math.PI / 180));
-const walkMins = m => Math.ceil(m * WIGGLE / WALK);
+const walkMins = (m, pace = 'average') => Math.ceil(m * WIGGLE / PACE[pace]);
 const undelta = a => { let t = 0; return a.map(x => t += x); };
 
 function load(n) {
@@ -18,7 +19,7 @@ function load(n) {
   const foot = S.map(() => []), R = 350, dLat = R / 111320;
   order.forEach((a, i) => { for (let j = i + 1; j < order.length && order[j].lat - a.lat <= dLat; j++) {
     const m = metres(a.lat, a.lon, order[j].lat, order[j].lon);
-    if (m <= R) { const w = walkMins(m); foot[a.id].push([order[j].id, w]); foot[order[j].id].push([a.id, w]); } } });
+    if (m <= R) { foot[a.id].push([order[j].id, m]); foot[order[j].id].push([a.id, m]); } } });
   return { S, P, at, foot, first: n.first, built: n.built, days: n.masks[0].length, cache: new Map() };
 }
 // day index of an ISO date within the masks
@@ -41,14 +42,14 @@ function active(N, d) {
   if (N.cache.size > 6) N.cache.clear();
   N.cache.set(d, out); return out;
 }
-function nearby(N, pt, max) {
-  const all = N.S.map(s => [s.id, walkMins(metres(pt.lat, pt.lon, s.lat, s.lon))]).sort((a, b) => a[1] - b[1]);
+function nearby(N, pt, max, pace) {
+  const all = N.S.map(s => [s.id, walkMins(metres(pt.lat, pt.lon, s.lat, s.lon), pace)]).sort((a, b) => a[1] - b[1]);
   const r = all.filter(x => x[1] <= max);
   return { list: r.length ? r : all.slice(0, 2), far: !r.length };
 }
 const legOf = (p, t, i, j) => ({ p, t, i, j, dep: t.b + t.dep[i], arr: t.b + t.arr[j] });
 
-function search(N, A, acc, egr, t0) {
+function search(N, A, acc, egr, t0, pace) {
   const n = N.S.length, eW = new Map(egr), aW = new Map(acc), found = [];
   let ready = new Float64Array(n).fill(INF), best = new Float64Array(n).fill(INF);
   const via = [];
@@ -69,7 +70,7 @@ function search(N, A, acc, egr, t0) {
           if (b) { t = b; on = i; } } } });
     via[k] = new Map(); const nx = new Float64Array(n).fill(INF); marked = new Set();
     const put = (s, r, from) => { if (r < nx[s]) { nx[s] = r; via[k].set(s, from); marked.add(s); } };
-    bus.forEach((leg, s) => { put(s, leg.arr + CHANGE, { leg, w: 0 }); N.foot[s].forEach(([q, w]) => put(q, leg.arr + w + CHANGE, { leg, w })); });
+    bus.forEach((leg, s) => { put(s, leg.arr + CHANGE, { leg, w: 0 }); N.foot[s].forEach(([q, m]) => { const w = walkMins(m, pace); put(q, leg.arr + w + CHANGE, { leg, w }); }); });
     if (end) { // rebuild
       const legs = [end.leg]; let ok = true;
       for (let q = k - 1; q > 0; q--) { const f = via[q].get(legs[0].p.stops[legs[0].i]); if (!f) { ok = false; break; } legs[0].walk = f.w; legs.unshift(f.leg); }
@@ -105,16 +106,16 @@ function prune(a) {
     if (g > 0) return y.leave >= x.leave - 5 * g && y.arr <= x.arr + 5 * g;
     return g === 0 && y.leave >= x.leave && y.arr <= x.arr && (y.leave > x.leave || y.arr < x.arr || a.indexOf(y) < a.indexOf(x)); }));
 }
-// q: {from,to:{lat,lon}, date, time (mins), by:'leave'|'arrive', walk, count}
+// q: {from,to:{lat,lon}, date, time (mins), by:'leave'|'arrive', walk (max mins), pace:'slow'|'average'|'fast', count}
 function plan(N, q) {
-  const d = dayIndex(N, q.date), out = { options: [], direct: [], walk: walkMins(metres(q.from.lat, q.from.lon, q.to.lat, q.to.lon)) };
+  const d = dayIndex(N, q.date), out = { options: [], direct: [], walk: walkMins(metres(q.from.lat, q.from.lon, q.to.lat, q.to.lon), q.pace) };
   if (d < 1 || d >= N.days - 1) return { ...out, outside: true };
-  const A = active(N, d), a = nearby(N, q.from, q.walk), e = nearby(N, q.to, q.walk);
+  const A = active(N, d), a = nearby(N, q.from, q.walk, q.pace), e = nearby(N, q.to, q.walk, q.pace);
   out.farFrom = a.far; out.farTo = e.far; const count = q.count || 6;
   const arrive = q.by === 'arrive', start = arrive ? q.time - 180 : q.time, stop = arrive ? q.time : q.time + 1440;
   let t = start, all = [];
   for (let n = 0; n < 60 && t <= stop; n++) {
-    const f = search(N, A, a.list, e.list, t); if (!f.length) break;
+    const f = search(N, A, a.list, e.list, t, q.pace); if (!f.length) break;
     all.push(...f); t = Math.max(t, Math.min(...f.map(o => o.leave))) + 1;
     if (!arrive && all.length > count && prune(uniq(all)).length >= count + 3) break;
   }

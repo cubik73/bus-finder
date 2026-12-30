@@ -1,0 +1,39 @@
+name: Update timetables
+
+on:
+  schedule:
+    - cron: '23 3 * * 3' # Wednesdays, 03:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/**', '.github/workflows/update-timetables.yml']
+
+permissions:
+  contents: write # commit the new data
+  pages: write    # republish: a commit made by a workflow doesn't do that itself
+
+concurrency: update-timetables
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install pyproj==3.7.2
+      - run: tools/refresh.sh "$RUNNER_TEMP/work"
+      - name: Commit and republish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update timetables ($(date -u +%F))"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

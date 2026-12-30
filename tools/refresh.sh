@@ -34,10 +34,13 @@ osm() { # the public servers are often busy, so try several
   done
   echo "Could not download place list $1" >&2; return 1
 }
-osm 1 "$q1"; osm 2 "$q2"; osm 3 "$q3"; osm 4 "$q4"
+places=yes
+for i in 1 2 3 4; do q="q$i"; osm "$i" "${!q}" || { places=no; break; }; done
+if [ $places = no ]; then echo "Keeping the current place list"; rm -f o1.json o2.json o3.json o4.json; fi
 
 echo "Build and check"
 python3 -I "$root/tools/build_data.py" "$work" "$work/gtfs" "$work/out"
 node "$root/tools/check.js" "$work/out"
-cp "$work/out/network.json" "$work/out/places.json" "$root/docs/data/"
+node "$root/tools/sizes.js" "$root/docs/data" "$work/out"
+cp "$work"/out/*.json "$root/docs/data/"
 echo "Updated docs/data"

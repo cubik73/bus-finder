@@ -107,6 +107,7 @@ def dump(p, o):
         f.write('{\n'+',\n'.join(json.dumps(k)+':'+(json.dumps(v, separators=(',', ':'), ensure_ascii=False) if not isinstance(v, list) else
                 '[\n'+',\n'.join(json.dumps(x, separators=(',', ':'), ensure_ascii=False) for x in v)+'\n]') for k, v in o.items())+'\n}\n')
 dump(O+'/network.json', out)
+if not glob.glob(W+'/o4.json'): sys.exit(0)  # no place download this time
 # places: [name, detail, kind, lat, lon]
 P = []; ll = lambda e: (e.get('lat') or e['center']['lat'], e.get('lon') or e['center']['lon'])
 els = lambda i: json.load(open(f'{W}/o{i}.json'))['elements']

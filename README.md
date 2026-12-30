@@ -16,6 +16,10 @@ The app is live at https://cubik73.github.io/bus-finder/ and updates on every pu
 
 ## Update the timetables
 
+`.github/workflows/update-timetables.yml` does this every Wednesday morning, commits the new data to `main` and republishes the site. It also runs when `tools/` changes, or by hand from the Actions tab. If a download or check fails, the live data stays as it was.
+
+To do it yourself:
+
     pip install pyproj
     tools/refresh.sh
 
@@ -28,6 +32,7 @@ This downloads the latest data, rebuilds `docs/data/`, and leaves the existing d
 - `docs/data/`: timetable and place data, covering 120 days from the build
 - `tools/build_data.py`: turns the downloads into `docs/data/`
 - `tools/check.js`: tests the planner against an independent search on random trips
+- `tools/sizes.js`: refuses new data that has lost a lot of buses or places
 - `tools/compare.js DIR`: compares departures with bustimes.org stop pages saved as `<stop code>_<date>_<hour>.html`
 
 ## Known quirks
