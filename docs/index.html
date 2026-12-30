@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#170a1b);--ink:light-dark(#21102a,#f6ecf8);--dim:light-dark(#66566d,#bda9c4);--line:light-dark(#e2d8e6,#41294a);--soft:light-dark(#f7f0f9,#25122c);--plum:#4b1259;--deep:#380b43;--badge:light-dark(#4b1259,#f3d9fa);--badgeink:light-dark(#fff,#2d0937);--hot:light-dark(#c22d10,#ff8d72)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170a1b);--ink:light-dark(#21102a,#f6ecf8);--dim:light-dark(#66566d,#bda9c4);--line:light-dark(#e2d8e6,#41294a);--soft:light-dark(#f7f0f9,#25122c);--plum:#4b1259;--deep:#380b43;--badge:light-dark(#4b1259,#f3d9fa);--badgeink:light-dark(#fff,#2d0937);--hot:light-dark(#c22d10,#ff8d72);--ok:light-dark(#0b6b45,#6fdcae)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Trebuchet MS",sans-serif;overflow-x:clip}
@@ -36,7 +36,7 @@ main{padding-bottom:40px;min-height:50vh}
 .head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px}.head h2{margin:0}
 .line{border:1px solid var(--line)}
 details{border-bottom:1px solid var(--line)}summary{list-style:none;cursor:pointer;padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}summary::-webkit-details-marker{display:none}
-.walks{grid-column:1/-1}summary .big{font-size:22px;line-height:1.2}.rt{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.walks{grid-column:1/-1}.lv{font-weight:600;font-size:15px}.lv.ok{color:var(--ok)}.lv.late{color:var(--hot)}.lv.no{color:var(--dim);font-weight:400}summary .big{font-size:22px;line-height:1.2}.rt{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .legs{list-style:none;margin:0 0 16px;padding:14px;background:var(--soft);border-radius:10px;display:grid;gap:14px}.legs>li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px}.legs time{font-weight:800}
 .legs details{border:0}.legs summary{padding:10px 0;display:block;text-decoration:underline;color:var(--dim)}.calls{margin:0;padding:0;list-style:none;font-size:15px}.calls li{padding:2px 0}
 a{color:var(--hot);display:inline-block;padding:10px 0}.note{background:var(--soft);padding:12px 14px;border-radius:10px;margin:14px 0}.hot{color:var(--hot);font-weight:600}
@@ -55,8 +55,10 @@ footer{border-top:1px solid var(--line);padding-block:18px 40px;color:var(--dim)
 <form id="stop" autocomplete="off" hidden><div class="f"><label for="at">Stop</label><input id="at" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Stop name, e.g. Piccadilly"></div></form>
 <div class="chips" id="saved" aria-label="Saved trips"></div></header>
 <main id="out" aria-live="polite"><p id="load">Loading timetables…</p></main>
-<footer><p>Scheduled times, not live ones: a late or cancelled bus won’t show here, and times around New Year are less certain. Use the live link on a journey before you set off. Walking times are estimates. Your location is used on your device and isn’t sent anywhere.</p><p id="src"></p></footer>
+<footer><p id="caveat">Scheduled times, not live ones: a late or cancelled bus won’t show here, and times around New Year are less certain. Use the live link on a journey before you set off. Walking times are estimates. Your location is used on your device and isn’t sent anywhere.</p><p id="src"></p></footer>
+<script src="config.js"></script>
 <script src="router.js"></script>
+<script src="live.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -128,12 +130,43 @@ function locate(end = 'from') {
   }, e => fail(e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings, or type your starting point.' : 'Couldn’t find your location. Try again, or type your starting point.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 
-function legs(o) {
+// Live times: only when a Worker address is set in config.js
+let live_ = null, liveOK = false;
+const liveURL = window.LIVE_URL || '';
+async function pull() {
+  if (!liveURL || !N) return;
+  try {
+    const r = await fetch(liveURL, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error('live ' + r.status);
+    const d = await r.json(), t = Date.now() / 1000;
+    if (!Array.isArray(d.buses) || t - d.at > 180) throw Error('live data is old');
+    live_ = { idx: Live.index(N, d.buses, t), at: d.at }; liveOK = d.buses.length > 0;
+  } catch (e) { live_ = null; liveOK = false; console.warn(e); }
+}
+function status(l, date) {
+  if (!liveOK || Date.now() / 1000 - live_.at > 180) return null;
+  const day = Router.dayIndex(N, date), t = Live.clock(N, Date.now() / 1000), rel = l.t.b + l.t.dep[l.i] + day * 1440 - t;
+  return rel > 120 || rel < -60 ? null : Live.status(N, live_.idx, day, l.p, l.t, l.i, t);
+}
+function says(l, date) {
+  const s = status(l, date), dep = l.t.b + l.t.dep[l.i]; if (!s) return '';
+  if (s.state === 'gone') return '<span class="lv late">Already gone</span>';
+  if (s.state === 'unseen') return '<span class="lv no">No live signal, so it may not be running</span>';
+  if (s.late >= 2) return `<span class="lv late">About ${s.late} min late, expected ${hm(dep + s.late)}</span>`;
+  if (s.late <= -2) return `<span class="lv late">Running about ${-s.late} min early</span>`;
+  return '<span class="lv ok">On time</span>';
+}
+// Warn when a late bus would leave too little time to change
+function tight(o, k, date) {
+  const a = status(o.legs[k - 1], date), b = status(o.legs[k], date); if (!a || a.state !== 'live') return '';
+  const spare = o.legs[k].dep + (b && b.state === 'live' ? Math.max(0, b.late) : 0) - o.legs[k - 1].arr - Math.max(0, a.late) - (o.legs[k].walk || 0);
+  return spare < 1 ? '<br><span class="lv late">You may miss this connection</span>' : '';
+}
+function legs(o, date) {
   let h = `<li><time>${hm(o.leave)}</time><div>Walk ${o.wIn} min to ${stopName(N.S[o.legs[0].p.stops[o.legs[0].i]])}</div></li>`;
   o.legs.forEach((l, k) => { const a = N.S[l.p.stops[l.i]], b = N.S[l.p.stops[l.j]];
-    if (k) { const gap = l.dep - o.legs[k - 1].arr; h += `<li><time>${hm(o.legs[k - 1].arr)}</time><div>${l.walk ? `Change: walk ${l.walk} min to ${stopName(a)}` : 'Change at the same stop'}<br><span class="dim">${gap} min between buses</span></div></li>`; }
+    if (k) { const gap = l.dep - o.legs[k - 1].arr; h += `<li><time>${hm(o.legs[k - 1].arr)}</time><div>${l.walk ? `Change: walk ${l.walk} min to ${stopName(a)}` : 'Change at the same stop'}<br><span class="dim">${gap} min between buses</span>${tight(o, k, date)}</div></li>`; }
     const n = l.j - l.i;
-    h += `<li><time>${hm(l.dep)}</time><div>${badge(l.p.route)} towards ${esc(l.p.head)}<br><span class="dim">${esc(l.p.op)}</span><br>Board at <b>${stopName(a)}</b><br>Get off at <b>${stopName(b)}</b>, ${hm(l.arr)}<br>${live(a)}<details><summary>${n === 1 ? 'Next stop' : n + ' stops'}, ${dur(l.arr - l.dep)}</summary><ul class="calls">${l.p.stops.slice(l.i, l.j + 1).map((s, i) => `<li>${hm(l.t.b + l.t.dep[l.i + i])} ${esc(N.S[s].name)}</li>`).join('')}</ul></details></div></li>`; });
+    h += `<li><time>${hm(l.dep)}</time><div>${badge(l.p.route)} towards ${esc(l.p.head)}<br><span class="dim">${esc(l.p.op)}</span><br>Board at <b>${stopName(a)}</b><br>${(x => x && x + '<br>')(says(l, date))}Get off at <b>${stopName(b)}</b>, ${hm(l.arr)}<br>${live(a)}<details><summary>${n === 1 ? 'Next stop' : n + ' stops'}, ${dur(l.arr - l.dep)}</summary><ul class="calls">${l.p.stops.slice(l.i, l.j + 1).map((s, i) => `<li>${hm(l.t.b + l.t.dep[l.i + i])} ${esc(N.S[s].name)}</li>`).join('')}</ul></details></div></li>`; });
   return h + `<li><time>${hm(o.arr)}</time><div>${o.wOut ? `Arrive after a ${o.wOut} min walk` : 'Arrive'}</div></li>`;
 }
 let timer;
@@ -158,15 +191,19 @@ function go(keep) {
   h += `<div class="head"><h2>${g.size ? 'Direct buses to ' + esc(sel.to.name) : 'No direct bus to ' + esc(sel.to.name) + ' in this window'}</h2><button class="line" id="save">${isSaved() ? 'Saved' : 'Save trip'}</button></div>`;
   const gs = [...g.values()].map(a => ({ a, ride: Math.min(...a.map(o => o.arr - o.leave)) })).sort((x, y) => x.ride - y.ride);
   if (gs.length) h += `<ul class="dir">${gs.map(({ a, ride }) => { const l = a[0].legs[0], s = N.S[l.p.stops[l.i]], t = a.map(o => o.legs[0].dep);
-    return `<li>${badge(l.p.route)}<div><b>${t.slice(0, 4).map(hm).join(', ')}</b>${t.length > 4 ? ' <span class="dim">and ' + (t.length - 4) + ' more</span>' : ''}<br>Leave ${hm(a[0].leave)} for the ${hm(t[0])}<br><span class="dim">${a[0].wIn ? a[0].wIn + ' min walk to' : 'from'} ${esc(s.name)}${s.ind ? ' (' + esc(s.ind) + ')' : ''}</span></div><div class="r"><b>${dur(ride)}</b><br><span class="dim">door to door</span></div></li>`; }).join('')}</ul><p class="dim">Buses in the two hours ${by === 'arrive' ? 'before' : 'after'} ${hm(time)}. “Door to door” is the quickest trip, walking included.</p>`;
+    return `<li>${badge(l.p.route)}<div><b>${t.slice(0, 4).map(hm).join(', ')}</b>${t.length > 4 ? ' <span class="dim">and ' + (t.length - 4) + ' more</span>' : ''}<br>Leave ${hm(a[0].leave)} for the ${hm(t[0])}<br>${(x => x && x + '<br>')(says(l, date))}<span class="dim">${a[0].wIn ? a[0].wIn + ' min walk to' : 'from'} ${esc(s.name)}${s.ind ? ' (' + esc(s.ind) + ')' : ''}</span></div><div class="r"><b>${dur(ride)}</b><br><span class="dim">door to door</span></div></li>`; }).join('')}</ul><p class="dim">Buses in the two hours ${by === 'arrive' ? 'before' : 'after'} ${hm(time)}. “Door to door” is the quickest trip, walking included.</p>`;
   h += `<h2>${by === 'arrive' ? 'Arrive by ' + hm(time) + ', latest first' : 'Best journeys'}${date !== c.date ? ', ' + esc(nice(date)) : ''}</h2>`;
   if (!r.options.length) h += `<p class="note">No buses found for this trip${by === 'arrive' ? ' that get there in time' : ''}. Try a longer walk or another time.</p>`;
   h += r.options.map((o, i) => { const k = o.legs.map(l => l.p.route + l.dep).join(), left = o.leave - time;
-    return `<details data-k="${esc(k)}"${(open ? open.includes(k) : i === 0) ? ' open' : ''}><summary><span class="big">${hm(o.leave)} to ${hm(o.arr)}${next(o.leave)}</span><span class="big">${dur(o.arr - o.leave)}</span><span class="rt">${o.legs.map(l => badge(l.p.route)).join('<span class="dim">then</span>')}<span class="dim">${o.legs.length === 1 ? 'direct' : o.legs.length === 2 ? '1 change' : o.legs.length - 1 + ' changes'}</span></span><span class="dim walks">${o.wIn ? o.wIn + ' min walk, then ' : ''}bus at ${hm(o.legs[0].dep)}${o.wOut ? ', then ' + o.wOut + ' min walk' : ''}</span>${by === 'now' && left < 60 ? `<span class="hot">${left <= 0 ? 'Leave now' : 'Leave in ' + left + ' min'}</span>` : ''}</summary><ol class="legs">${legs(o)}</ol></details>`; }).join('');
+    return `<details data-k="${esc(k)}"${(open ? open.includes(k) : i === 0) ? ' open' : ''}><summary><span class="big">${hm(o.leave)} to ${hm(o.arr)}${next(o.leave)}</span><span class="big">${dur(o.arr - o.leave)}</span><span class="rt">${o.legs.map(l => badge(l.p.route)).join('<span class="dim">then</span>')}<span class="dim">${o.legs.length === 1 ? 'direct' : o.legs.length === 2 ? '1 change' : o.legs.length - 1 + ' changes'}</span></span><span class="dim walks">${o.wIn ? o.wIn + ' min walk, then ' : ''}bus at ${hm(o.legs[0].dep)}${o.wOut ? ', then ' + o.wOut + ' min walk' : ''}</span>${(x => x && `<span class="walks">${x}</span>`)(says(o.legs[0], date))}${by === 'now' && left < 60 ? `<span class="hot">${left <= 0 ? 'Leave now' : 'Leave in ' + left + ' min'}</span>` : ''}</summary><ol class="legs">${legs(o, date)}</ol></details>`; }).join('');
   $('out').innerHTML = h;
   $('save').onclick = () => { const s = store.get('saved', []); if (isSaved()) return; s.push({ from: keep_(sel.from), to: keep_(sel.to) }); store.set('saved', s); $('save').textContent = 'Saved'; drawSaved(); };
-  if (by === 'now') timer = setTimeout(() => go(true), 60000);
+  again(() => go(true), by === 'now' || date === c.date);
 }
+function again(f, on) { clearTimeout(timer); if (on) timer = setTimeout(async () => { const mine = timer; if (!document.hidden) { await pull(); caveat(); } if (mine === timer) f(); }, liveURL ? 45000 : 60000); }
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && liveURL && N) { await pull(); caveat(); go(true); } });
+function caveat() { if (liveOK) $('caveat').textContent = 'Live times are estimates worked out from each bus’s position, and the bus can catch up or fall further behind. A bus with no live note is shown at its scheduled time. Walking times are estimates. Your location is used on your device and isn’t sent anywhere.'; else $('caveat').textContent = plain; }
+const plain = $('caveat').textContent;
 const same = (a, b) => a && b && (a.kind === 'here' || b.kind === 'here') ? a.kind === b.kind : a && b && a.name === b.name && a.lat === b.lat && a.lon === b.lon;
 const isSaved = () => store.get('saved', []).some(s => same(s.from, sel.from) && same(s.to, sel.to));
 function drawSaved() {
@@ -181,8 +218,8 @@ function board() {
   if (!p) { $('out').innerHTML = '<p>That stop isn’t in the current timetable. Choose another.</p>'; return; }
   const all = Router.board(N, p.ids, c.date, c.time, 60);
   $('out').innerHTML = p.ids.map(id => { const s = N.S[id], r = all.filter(x => x.s === id).slice(0, 10); if (!r.length) return '';
-    return `<h2>${stopName(s)}</h2><ul class="dir">${r.map(x => `<li>${badge(x.p.route)}<div>${esc(x.p.head)}<br><span class="dim">${esc(x.p.op)}</span></div><div class="r"><b>${hm(x.dep)}</b><br><span class="dim">${x.dep >= 1440 ? 'next day' : x.dep === c.time ? 'due' : dur(x.dep - c.time)}</span></div></li>`).join('')}</ul>${live(s)}`; }).join('') || '<p class="note">No more buses from here today.</p>';
-  timer = setTimeout(go, 60000);
+    return `<h2>${stopName(s)}</h2><ul class="dir">${r.map(x => `<li>${badge(x.p.route)}<div>${esc(x.p.head)}<br><span class="dim">${esc(x.p.op)}</span>${(y => y && '<br>' + y)(says(x, c.date))}</div><div class="r"><b>${hm(x.dep)}</b><br><span class="dim">${x.dep >= 1440 ? 'next day' : x.dep === c.time ? 'due' : dur(x.dep - c.time)}</span></div></li>`).join('')}</ul>${live(s)}`; }).join('') || '<p class="note">No more buses from here today.</p>';
+  again(go, true);
 }
 function show() { view = location.hash === '#stop' ? 'stop' : 'plan'; $('plan').hidden = view !== 'plan'; $('stop').hidden = view !== 'stop';
   for (const v of ['plan', 'stop']) v === view ? $('nav-' + v).setAttribute('aria-current', 'page') : $('nav-' + v).removeAttribute('aria-current'); go(); }
@@ -207,7 +244,7 @@ for (const i of ['plan', 'stop']) $(i).onsubmit = e => { e.preventDefault(); go(
     choose('from', s ? s.from : first('York Railway Station')); choose('to', s ? s.to : first('York Hospital')); choose('at', s && s.at ? s.at : first('Piccadilly', 'stop') || places.find(p => p.kind === 'stop'));
     const age = Math.round((Date.parse(now().date) - Date.parse(N.built)) / 864e5);
     $('src').textContent = `Timetables published ${nice(N.built)} ${N.built.slice(0, 4)}${age > 21 ? ` (${age} days ago, so some may have changed)` : ''}. Coaches and trains aren’t included. Contains Bus Open Data Service, NaPTAN and OS data © Crown copyright and database right, Royal Mail data © Royal Mail copyright, under the Open Government Licence. Places © OpenStreetMap contributors.`;
-    show();
+    show(); if (liveURL) { await pull(); caveat(); go(true); }
   } catch (e) { $('out').innerHTML = '<p class="note">The timetables didn’t load. Reload the page to try again.</p>'; console.error(e); }
 })();
 }

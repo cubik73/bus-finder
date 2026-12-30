@@ -30,10 +30,27 @@ This downloads the latest data, rebuilds `docs/data/`, and leaves the existing d
 - `docs/index.html`: the page
 - `docs/router.js`: the journey planner
 - `docs/data/`: timetable and place data, covering 120 days from the build
+- `docs/live.js`, `docs/config.js`: live times and where they come from
+- `worker/`: the Cloudflare Worker
+- `tools/check-live.js`: tests live times with simulated buses
 - `tools/build_data.py`: turns the downloads into `docs/data/`
 - `tools/check.js`: tests the planner against an independent search on random trips
 - `tools/sizes.js`: refuses new data that has lost a lot of buses or places
 - `tools/compare.js DIR`: compares departures with bustimes.org stop pages saved as `<stop code>_<date>_<hour>.html`
+
+## Live times
+
+`worker/` is a small Cloudflare Worker that holds the Bus Open Data Service key and passes York's bus positions to the page. `docs/live.js` matches them to the timetable and estimates how late each bus is. While `docs/config.js` has no address, the app shows scheduled times only.
+
+To set it up:
+
+1. Register at https://data.bus-data.dft.gov.uk/ and copy your API key from the account settings.
+2. In the Cloudflare dashboard, open Workers & Pages, choose Create application, then GitHub, and pick this repository. Name it `york-bus-live` and set the root directory to `worker`. Save and deploy.
+3. In the Worker's Settings, under Variables and Secrets, add a Secret called `BODS_API_KEY` with the key as its value, and deploy.
+4. Open the Worker's `workers.dev` address. It should show a list of buses.
+5. Put that address in `docs/config.js` and push.
+
+Never put the key in this repository: it's public.
 
 ## Known quirks
 
