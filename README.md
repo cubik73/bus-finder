@@ -1,1 +1,41 @@
 # bus-finder
+
+A journey planner for York buses: which buses go there, when to leave, where to board, and "arrive by" as well as "leave now". It covers every local operator serving York and shows scheduled times, not live ones.
+
+## Run it
+
+`docs/` is the whole app, as static files with no build step:
+
+    cd docs && python3 -m http.server 8000
+
+Then open http://localhost:8000.
+
+## Publish it
+
+GitHub Pages serves the `docs` folder: Settings, Pages, "Deploy from a branch", `main`, `/docs`. After that every push to `main` updates the site at https://cubik73.github.io/bus-finder/.
+
+## Update the timetables
+
+    pip install pyproj
+    tools/refresh.sh
+
+This downloads the latest data, rebuilds `docs/data/`, and leaves the existing data alone if a download or the planner check fails.
+
+## What's here
+
+- `docs/index.html`: the page
+- `docs/router.js`: the journey planner
+- `docs/data/`: timetable and place data, covering 120 days from the build
+- `tools/build_data.py`: turns the downloads into `docs/data/`
+- `tools/check.js`: tests the planner against an independent search on random trips
+- `tools/compare.js DIR`: compares departures with bustimes.org stop pages saved as `<stop code>_<date>_<hour>.html`
+
+## Known quirks
+
+- First York sometimes publishes a future timetable open-ended beside the current one, or files it as already running. `build_data.py` separates the versions; without that, the app shows buses that don't exist. Compare with bustimes.org after a timetable change.
+- Trips must be on a bus that calls at a York stop. Long-distance coaches are left out.
+- Journeys use at most three buses.
+
+## Data sources
+
+Bus Open Data Service, NaPTAN and OS Code-Point Open: © Crown copyright and database right, Royal Mail data © Royal Mail copyright, under the Open Government Licence. Streets and places: © OpenStreetMap contributors, under the Open Database Licence.

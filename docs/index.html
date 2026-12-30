@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>York bus finder</title>
+<meta name="claude:search" content="A bus journey planner for the York area. Type a start and a destination (place, street, postcode or stop) and see which buses go there, when to leave, where to board and where to change. Also has a departure board for any stop and saved trips. Plum header with a trip form above a list of timed journeys; similar to a transit app or route planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170a1b);--ink:light-dark(#21102a,#f6ecf8);--dim:light-dark(#66566d,#bda9c4);--line:light-dark(#e2d8e6,#41294a);--soft:light-dark(#f7f0f9,#25122c);--plum:#4b1259;--deep:#380b43;--badge:light-dark(#4b1259,#f3d9fa);--badgeink:light-dark(#fff,#2d0937);--hot:light-dark(#c22d10,#ff8d72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Trebuchet MS",sans-serif;overflow-x:clip}
+header,main,footer{padding-inline:max(16px,calc(50vw - 440px))}
+header{background:var(--plum);color:#fff;padding-block:18px 20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:26px;line-height:1.05;margin:0;font-weight:800}
+h2{font-size:20px;line-height:1.2;margin:26px 0 10px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:0;background:none;padding:6px 12px}
+:focus-visible{outline:3px solid #ff8d72;outline-offset:2px}
+nav{display:flex;background:var(--deep);border-radius:10px;padding:3px}nav button{min-height:44px;color:#fff}nav [aria-current=page]{background:#fff;color:var(--plum);font-weight:600}
+.ends{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:center}
+.fields{display:grid;gap:8px}
+.f{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;background:#fff;color:#21102a;border-radius:8px}
+.f label{padding-left:14px;color:#66566d}.f input{border:0;background:none;width:100%;height:50px;padding:0 12px;font-weight:600}
+.f input::placeholder{color:#76677d;font-weight:400}
+.swap{background:var(--deep);color:#fff;height:100%;width:48px;padding:0;display:grid;place-items:center}
+.list{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;margin:0;padding:4px;list-style:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px #0005;max-height:330px;overflow:auto}
+.list li{padding:9px 12px;border-radius:7px;cursor:pointer}.list li[aria-selected=true],.list li:hover{background:var(--soft)}.list small{display:block;color:var(--dim);font-size:14px}
+.when{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.when select,.when input{background:var(--deep);color:#fff;border:1px solid #8b5a98;padding:0 10px;color-scheme:dark;flex:1 1 130px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chips:empty{display:none}.chips span{display:flex;background:var(--deep);border-radius:22px;max-width:100%}.chips button{color:#fff;border-radius:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips button+button{flex:none;width:44px;padding:0}
+main{padding-bottom:40px;min-height:50vh}
+.b{display:inline-block;background:var(--badge);color:var(--badgeink);font-weight:800;border-radius:6px;padding:3px 9px 1px;min-width:38px;text-align:center;line-height:1.4}
+.dir{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}.dir li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.dir .b{font-size:22px}.dir b,.big{font-weight:800}.dim{color:var(--dim);font-size:15px}.r{text-align:right}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px}.head h2{margin:0}
+.line{border:1px solid var(--line)}
+details{border-bottom:1px solid var(--line)}summary{list-style:none;cursor:pointer;padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}summary::-webkit-details-marker{display:none}
+summary .big{font-size:22px;line-height:1.2}.rt{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.legs{list-style:none;margin:0 0 16px;padding:14px;background:var(--soft);border-radius:10px;display:grid;gap:14px}.legs>li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px}.legs time{font-weight:800}
+.legs details{border:0}.legs summary{padding:10px 0;display:block;text-decoration:underline;color:var(--dim)}.calls{margin:0;padding:0;list-style:none;font-size:15px}.calls li{padding:2px 0}
+a{color:var(--hot);display:inline-block;padding:10px 0}.note{background:var(--soft);padding:12px 14px;border-radius:10px;margin:14px 0}.hot{color:var(--hot);font-weight:600}
+footer{border-top:1px solid var(--line);padding-block:18px 40px;color:var(--dim);font-size:14px}footer p{max-width:75ch;margin:0 0 8px}
+@media(max-width:460px){.dir li{grid-template-columns:54px minmax(0,1fr) auto;gap:10px}.when>*{flex-basis:44%!important}}
+</style></head><body>
+<header><div class="top"><h1>York bus finder</h1><nav aria-label="Views"><button id="nav-plan">Get there</button><button id="nav-stop">Stop times</button></nav></div>
+<form id="plan" autocomplete="off"><div class="ends"><div class="fields">
+<div class="f"><label for="from">From</label><input id="from" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Place, street, postcode or stop"></div>
+<div class="f"><label for="to">To</label><input id="to" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Place, street, postcode or stop"></div>
+</div><button type="button" class="swap" id="swap" aria-label="Swap from and to"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v15M4 15l4 4 4-4M16 20V5M12 9l4-4 4 4"/></svg></button></div>
+<div class="when"><select id="by" aria-label="When"><option value="now">Leave now</option><option value="leave">Leave after</option><option value="arrive">Arrive by</option></select>
+<input id="date" type="date" aria-label="Date" hidden><input id="time" type="time" aria-label="Time" hidden>
+<select id="walk" aria-label="Longest walk to or from a stop"><option value="5">Walk up to 5 min</option><option value="10" selected>Walk up to 10 min</option><option value="15">Walk up to 15 min</option><option value="20">Walk up to 20 min</option></select></div></form>
+<form id="stop" autocomplete="off" hidden><div class="f"><label for="at">Stop</label><input id="at" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Stop name, e.g. Piccadilly"></div></form>
+<div class="chips" id="saved" aria-label="Saved trips"></div></header>
+<main id="out" aria-live="polite"><p id="load">Loading timetables…</p></main>
+<footer><p>Scheduled times, not live ones: a late or cancelled bus won’t show here, and times around New Year are less certain. Use the live link on a journey before you set off. Walking times are estimates.</p><p id="src"></p></footer>
+<script src="router.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('ybf-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ybf-' + k, JSON.stringify(v)); } catch {} } };
+const hm = t => { t = ((t % 1440) + 1440) % 1440; return String(t / 60 | 0).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+const next = t => t >= 1440 ? ' next day' : '';
+const now = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, time: +p.hour * 60 + +p.minute }; };
+const badge = r => `<span class="b">${esc(r)}</span>`, dur = m => m < 60 ? m + ' min' : (m / 60 | 0) + ' hr' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+const nice = iso => new Date(iso + 'T12:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+let N, places = [], sel = { from: null, to: null, at: null }, view = 'plan';
+const stopName = s => esc(s.name) + (s.ind ? ` <span class="dim">(${esc(s.ind)})</span>` : '');
+const live = s => `<a href="https://bustimes.org/stops/${encodeURIComponent(s.atco)}">Live times at this stop</a>`;
+
+const short = { rd: 'road', ln: 'lane', ave: 'avenue', av: 'avenue', dr: 'drive', cl: 'close', uni: 'university' };
+const norm = s => s.toLowerCase().replace(/\b(rd|ln|ave|av|dr|cl|uni)\b\.?/g, m => short[m.replace('.', '')]).replace(/['’.]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
+function index(raw) {
+  const g = new Map();
+  N.S.forEach(s => { const k = s.name + '|' + s.area; if (!g.has(k)) g.set(k, []); g.get(k).push(s); });
+  const stops = [...g.values()].map(a => ({ name: a[0].name, sub: 'Bus stop' + (a[0].area ? ', ' + a[0].area : ''), kind: 'stop', lat: a.reduce((t, s) => t + s.lat, 0) / a.length, lon: a.reduce((t, s) => t + s.lon, 0) / a.length, ids: a.map(s => s.id) }));
+  places = raw.map(p => ({ name: p[0], sub: p[2] === 'street' ? 'Street, ' + p[1] : p[2] === 'postcode' ? 'Postcode, ' + p[1] : p[1], kind: p[2], lat: p[3], lon: p[4] })).concat(stops);
+  places.forEach(p => { p.n = norm(p.name); p.a = p.n + ' ' + norm(p.sub); p.z = p.kind === 'postcode' ? p.n.replace(/ /g, '') : ''; });
+}
+const rank = { area: 0, place: 1, stop: 2, street: 3, postcode: 4 };
+function find(q, only) {
+  const n = norm(q), w = n.split(' '), z = n.replace(/ /g, ''), r = [];
+  if (!n) return [];
+  for (const p of places) { if (only && p.kind !== only) continue; let s;
+    if (p.kind === 'postcode') { if (z.length < 4 || !p.z.startsWith(z)) continue; s = p.z === z ? 0 : 5; }
+    else if (p.n === n) s = 0; else if (p.n.startsWith(n) || p.n.endsWith(' ' + n)) s = 2; else if ((' ' + p.n).includes(' ' + n)) s = 3; else if (w.every(x => (' ' + p.a).includes(' ' + x))) s = 5; else continue;
+    r.push([s + rank[p.kind] * .4 + p.n.length * .02 + fromCentre(p) * .1, p]); }
+  return r.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+}
+const fromCentre = p => Math.min(40, Router.metres(p.lat, p.lon, 53.959, -1.082) / 1000);
+
+function combo(id, only) {
+  const inp = $(id), ul = document.createElement('ul'); let hits = [], cur = -1;
+  ul.className = 'list'; ul.id = id + '-list'; ul.setAttribute('role', 'listbox'); ul.hidden = true; inp.after(ul); inp.setAttribute('aria-controls', ul.id);
+  const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+  const mark = () => { [...ul.children].forEach((l, i) => l.setAttribute('aria-selected', i === cur)); if (hits[cur]) { inp.setAttribute('aria-activedescendant', id + '-o' + cur); ul.children[cur].scrollIntoView({ block: 'nearest' }); } };
+  const pick = p => { choose(id, p); close(); go(); };
+  const show = () => { hits = find(inp.value, only); cur = hits.length ? 0 : -1;
+    ul.innerHTML = hits.map((p, i) => `<li role="option" id="${id}-o${i}" data-i="${i}">${esc(p.name)}<small>${esc(p.sub)}</small></li>`).join('') || (inp.value.trim() ? '<li>Nothing found. Try a street, postcode or stop name.</li>' : '');
+    ul.hidden = !ul.innerHTML; inp.setAttribute('aria-expanded', !ul.hidden); mark(); };
+  inp.addEventListener('input', () => { sel[id] = null; if (N) show(); });
+  inp.addEventListener('focus', () => inp.select());
+  inp.addEventListener('blur', () => { setTimeout(() => { close(); if (!sel[id] && hits[0] && inp.value.trim()) pick(hits[0]); }, 150); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') return close(); if (ul.hidden || !hits.length) { if (e.key === 'Enter') { e.preventDefault(); go(); } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cur = (cur + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; mark(); }
+    if (e.key === 'Enter') { e.preventDefault(); pick(hits[cur]); } });
+  ul.addEventListener('pointerdown', e => e.preventDefault());
+  ul.addEventListener('click', e => { const l = e.target.closest('[data-i]'); if (l) pick(hits[l.dataset.i]); });
+}
+function choose(id, p) { sel[id] = p && { name: p.name, sub: p.sub, kind: p.kind, lat: p.lat, lon: p.lon }; $(id).value = p ? p.name : ''; store.set('sel', sel); }
+
+function legs(o) {
+  let h = `<li><time>${hm(o.leave)}</time><div>Walk ${o.wIn} min to ${stopName(N.S[o.legs[0].p.stops[o.legs[0].i]])}</div></li>`;
+  o.legs.forEach((l, k) => { const a = N.S[l.p.stops[l.i]], b = N.S[l.p.stops[l.j]];
+    if (k) { const gap = l.dep - o.legs[k - 1].arr; h += `<li><time>${hm(o.legs[k - 1].arr)}</time><div>${l.walk ? `Change: walk ${l.walk} min to ${stopName(a)}` : 'Change at the same stop'}<br><span class="dim">${gap} min between buses</span></div></li>`; }
+    const n = l.j - l.i;
+    h += `<li><time>${hm(l.dep)}</time><div>${badge(l.p.route)} towards ${esc(l.p.head)}<br><span class="dim">${esc(l.p.op)}</span><br>Board at <b>${stopName(a)}</b><br>Get off at <b>${stopName(b)}</b>, ${hm(l.arr)}<br>${live(a)}<details><summary>${n === 1 ? 'Next stop' : n + ' stops'}, ${dur(l.arr - l.dep)}</summary><ul class="calls">${l.p.stops.slice(l.i, l.j + 1).map((s, i) => `<li>${hm(l.t.b + l.t.dep[l.i + i])} ${esc(N.S[s].name)}</li>`).join('')}</ul></details></div></li>`; });
+  return h + `<li><time>${hm(o.arr)}</time><div>${o.wOut ? `Arrive after a ${o.wOut} min walk` : 'Arrive'}</div></li>`;
+}
+let timer;
+function go(keep) {
+  if (!N) return; clearTimeout(timer); drawSaved();
+  if (view === 'stop') return board();
+  store.set('opts', { walk: $('walk').value });
+  const c = now(), by = $('by').value;
+  if (!sel.from || !sel.to) { $('out').innerHTML = '<p>Choose where you’re starting and where you’re going.</p>'; return; }
+  const date = by === 'now' ? c.date : $('date').value, tv = $('time').value;
+  if (by !== 'now' && (!date || !tv)) { $('out').innerHTML = '<p>Pick a date and time.</p>'; return; }
+  const time = by === 'now' ? c.time : +tv.slice(0, 2) * 60 + +tv.slice(3);
+  const r = Router.plan(N, { from: sel.from, to: sel.to, date, time, by: by === 'arrive' ? 'arrive' : 'leave', walk: +$('walk').value, count: 6 });
+  const open = keep ? [...document.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k) : null;
+  let h = '';
+  if (r.outside) { $('out').innerHTML = `<p class="note">The timetable here doesn’t cover ${esc(nice(date))}. Pick another date.</p>`; return; }
+  if (r.farFrom) h += `<p class="note">No stop within your walking limit of ${esc(sel.from.name)}, so this uses the nearest.</p>`;
+  if (r.farTo) h += `<p class="note">No stop within your walking limit of ${esc(sel.to.name)}, so this uses the nearest.</p>`;
+  if (r.walk <= 30) h += `<p class="note">You could walk it in about ${r.walk} min.</p>`;
+  const g = new Map(); r.direct.slice().sort((a, b) => a.legs[0].dep - b.legs[0].dep).forEach(o => { const l = o.legs[0], k = l.p.route + '|' + l.p.op + '|' + l.p.stops[l.i]; if (!g.has(k)) g.set(k, []); g.get(k).push(o); });
+  h += `<div class="head"><h2>${g.size ? 'Direct buses to ' + esc(sel.to.name) : 'No direct bus to ' + esc(sel.to.name) + ' in this window'}</h2><button class="line" id="save">${isSaved() ? 'Saved' : 'Save trip'}</button></div>`;
+  const gs = [...g.values()].map(a => ({ a, ride: Math.min(...a.map(o => o.arr - o.leave)) })).sort((x, y) => x.ride - y.ride);
+  if (gs.length) h += `<ul class="dir">${gs.map(({ a, ride }) => { const l = a[0].legs[0], s = N.S[l.p.stops[l.i]], t = a.map(o => o.legs[0].dep);
+    return `<li>${badge(l.p.route)}<div><b>${t.slice(0, 4).map(hm).join(', ')}</b>${t.length > 4 ? ' <span class="dim">and ' + (t.length - 4) + ' more</span>' : ''}<br><span class="dim">from ${esc(s.name)}${s.ind ? ' (' + esc(s.ind) + ')' : ''}</span></div><div class="r"><b>${dur(ride)}</b><br><span class="dim">door to door</span></div></li>`; }).join('')}</ul><p class="dim">Buses in the two hours ${by === 'arrive' ? 'before' : 'after'} ${hm(time)}. “Door to door” is the quickest trip, walking included.</p>`;
+  h += `<h2>${by === 'arrive' ? 'Arrive by ' + hm(time) + ', latest first' : 'Best journeys'}${date !== c.date ? ', ' + esc(nice(date)) : ''}</h2>`;
+  if (!r.options.length) h += `<p class="note">No buses found for this trip${by === 'arrive' ? ' that get there in time' : ''}. Try a longer walk or another time.</p>`;
+  h += r.options.map((o, i) => { const k = o.legs.map(l => l.p.route + l.dep).join(), left = o.leave - time;
+    return `<details data-k="${esc(k)}"${(open ? open.includes(k) : i === 0) ? ' open' : ''}><summary><span class="big">${hm(o.leave)} to ${hm(o.arr)}${next(o.leave)}</span><span class="big">${dur(o.arr - o.leave)}</span><span class="rt">${o.legs.map(l => badge(l.p.route)).join('<span class="dim">then</span>')}<span class="dim">${o.legs.length === 1 ? 'direct' : o.legs.length === 2 ? '1 change' : o.legs.length - 1 + ' changes'}, ${o.wIn + o.wOut + o.legs.reduce((t, l) => t + (l.walk || 0), 0)} min walk</span></span>${by === 'now' && left < 60 ? `<span class="hot">${left <= 0 ? 'Leave now' : 'Leave in ' + left + ' min'}</span>` : ''}</summary><ol class="legs">${legs(o)}</ol></details>`; }).join('');
+  $('out').innerHTML = h;
+  $('save').onclick = () => { const s = store.get('saved', []); if (isSaved()) return; s.push({ from: sel.from, to: sel.to }); store.set('saved', s); $('save').textContent = 'Saved'; drawSaved(); };
+  if (by === 'now') timer = setTimeout(() => go(true), 60000);
+}
+const same = (a, b) => a && b && a.name === b.name && a.lat === b.lat && a.lon === b.lon;
+const isSaved = () => store.get('saved', []).some(s => same(s.from, sel.from) && same(s.to, sel.to));
+function drawSaved() {
+  $('saved').innerHTML = view === 'stop' ? '' : store.get('saved', []).map((s, i) => `<span><button data-go="${i}">${esc(s.from.name)} to ${esc(s.to.name)}</button><button data-del="${i}" aria-label="Remove ${esc(s.from.name)} to ${esc(s.to.name)}">×</button></span>`).join('');
+}
+$('saved').addEventListener('click', e => { const b = e.target.closest('button'), s = store.get('saved', []); if (!b) return;
+  if (b.dataset.del) { s.splice(b.dataset.del, 1); store.set('saved', s); } else { choose('from', s[b.dataset.go].from); choose('to', s[b.dataset.go].to); } go(); });
+
+function board() {
+  if (!sel.at) { $('out').innerHTML = '<p>Type a stop name to see its next buses.</p>'; return; }
+  const p = places.find(p => p.kind === 'stop' && p.name === sel.at.name && p.sub === sel.at.sub), c = now();
+  if (!p) { $('out').innerHTML = '<p>That stop isn’t in the current timetable. Choose another.</p>'; return; }
+  const all = Router.board(N, p.ids, c.date, c.time, 60);
+  $('out').innerHTML = p.ids.map(id => { const s = N.S[id], r = all.filter(x => x.s === id).slice(0, 10); if (!r.length) return '';
+    return `<h2>${stopName(s)}</h2><ul class="dir">${r.map(x => `<li>${badge(x.p.route)}<div>${esc(x.p.head)}<br><span class="dim">${esc(x.p.op)}</span></div><div class="r"><b>${hm(x.dep)}</b><br><span class="dim">${x.dep >= 1440 ? 'next day' : x.dep === c.time ? 'due' : dur(x.dep - c.time)}</span></div></li>`).join('')}</ul>${live(s)}`; }).join('') || '<p class="note">No more buses from here today.</p>';
+  timer = setTimeout(go, 60000);
+}
+function show() { view = location.hash === '#stop' ? 'stop' : 'plan'; $('plan').hidden = view !== 'plan'; $('stop').hidden = view !== 'stop';
+  for (const v of ['plan', 'stop']) v === view ? $('nav-' + v).setAttribute('aria-current', 'page') : $('nav-' + v).removeAttribute('aria-current'); go(); }
+$('nav-plan').onclick = () => { location.hash = 'plan'; }; $('nav-stop').onclick = () => { location.hash = 'stop'; };
+addEventListener('hashchange', show);
+combo('from'); combo('to'); combo('at', 'stop');
+$('swap').onclick = () => { const a = sel.from, b = sel.to; choose('from', b); choose('to', a); go(); };
+$('by').onchange = () => { const c = now(), w = $('by').value !== 'now'; $('date').hidden = $('time').hidden = !w; if (w && !$('date').value) { $('date').value = c.date; $('time').value = hm(c.time); } go(); };
+for (const i of ['date', 'time', 'walk']) $(i).onchange = () => go();
+for (const i of ['plan', 'stop']) $(i).onsubmit = e => { e.preventDefault(); go(); };
+
+(async () => {
+  try {
+    const get = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
+    const [n, p] = await Promise.all([get('data/network.json'), get('data/places.json')]);
+    N = Router.load(n); index(p);
+    const last = new Date(Date.parse(N.first) + (N.days - 2) * 864e5).toISOString().slice(0, 10), min = new Date(Date.parse(N.first) + 864e5).toISOString().slice(0, 10);
+    $('date').min = min; $('date').max = last;
+    $('walk').value = store.get('opts', {}).walk || '10';
+    const s = store.get('sel', null), first = (n, k) => places.find(p => p.name === n && (!k || p.kind === k));
+    choose('from', s ? s.from : first('York Railway Station')); choose('to', s ? s.to : first('York Hospital')); choose('at', s && s.at ? s.at : first('Piccadilly', 'stop') || places.find(p => p.kind === 'stop'));
+    const age = Math.round((Date.parse(now().date) - Date.parse(N.built)) / 864e5);
+    $('src').textContent = `Timetables published ${nice(N.built)} ${N.built.slice(0, 4)}${age > 21 ? ` (${age} days ago, so some may have changed)` : ''}. Coaches and trains aren’t included. Contains Bus Open Data Service, NaPTAN and OS data © Crown copyright and database right, Royal Mail data © Royal Mail copyright, under the Open Government Licence. Places © OpenStreetMap contributors.`;
+    show();
+  } catch (e) { $('out').innerHTML = '<p class="note">The timetables didn’t load. Reload the page to try again.</p>'; console.error(e); }
+})();
+}
+</script></body></html>
