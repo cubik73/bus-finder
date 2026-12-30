@@ -12,7 +12,7 @@ Then open http://localhost:8000.
 
 ## Publish it
 
-GitHub Pages serves the `docs` folder: Settings, Pages, "Deploy from a branch", `main`, `/docs`. After that every push to `main` updates the site at https://cubik73.github.io/bus-finder/.
+The app is live at https://cubik73.github.io/bus-finder/ and updates on every push to `main`. GitHub Pages publishes the top folder, and `index.html` there forwards to `docs/`. Choosing `/docs` in the Pages settings also works, without the forward.
 
 ## Update the timetables
 
